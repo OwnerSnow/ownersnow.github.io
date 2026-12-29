@@ -1,0 +1,36 @@
+name: Deploy the Den
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # While the app is being swapped there is briefly no zip. Skip quietly then, so no failure email goes out.
+      - id: z
+        name: Look for the app zip
+        run: echo "count=$(ls *.zip 2>/dev/null | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Unpack the app
+        if: steps.z.outputs.count == '1'
+        run: mkdir _site && unzip -o *.zip -d _site && rm -f _site/_headers && touch _site/.nojekyll && ls -la _site
+      - if: steps.z.outputs.count == '1'
+        uses: actions/configure-pages@v5
+      - if: steps.z.outputs.count == '1'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: d
+        if: steps.z.outputs.count == '1'
+        uses: actions/deploy-pages@v4
